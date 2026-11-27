@@ -121,6 +121,25 @@ class WeatherTest {
     }
 
     @Test
+    fun `朝・昼の発表では今日の最低気温を出さず、明日の最低気温は出す`() {
+        // 5時・11時の発表は今日の最低気温を予報せず、0時の欄に最高気温と同じ値を入れてくる
+        val noon = """
+            [{"reportDatetime": "2025-04-03T11:00:00+09:00", "timeSeries": [
+              {"timeDefines": [], "areas": []},
+              {"timeDefines": [], "areas": []},
+              {"timeDefines": ["2025-04-03T00:00:00+09:00", "2025-04-03T09:00:00+09:00",
+                               "2025-04-04T00:00:00+09:00", "2025-04-04T09:00:00+09:00"],
+               "areas": [{"area": {"code": "44132"}, "temps": ["16", "16", "6", "17"]}]}
+            ]}]
+        """.trimIndent()
+        val days = JmaForecast.parse(noon, JmaAreas.TOKYO, LocalDate.of(2025, 4, 3))
+        assertEquals(null, days[0].min)
+        assertEquals(16, days[0].max)
+        assertEquals(6, days[1].min)
+        assertEquals(17, days[1].max)
+    }
+
+    @Test
     fun `天気コードの百の位で晴れ・くもり・雨・雪に分ける`() {
         assertEquals(
             listOf(WeatherKind.SUNNY, WeatherKind.CLOUDY, WeatherKind.RAIN, WeatherKind.SNOW, null, null),

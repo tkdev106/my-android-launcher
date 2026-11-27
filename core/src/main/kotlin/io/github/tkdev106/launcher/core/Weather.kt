@@ -84,11 +84,15 @@ object JmaForecast {
             pops.putAll(shortPops)
         }
         short.getOrNull(2)?.let { ts ->
-            // 0時の値は朝の最低気温、9時の値は日中の最高気温
+            // 0時の値は朝の最低気温、9時の値は日中の最高気温。
+            // ただし発表日の0時の値は、朝を過ぎて最低気温を予報しないため最高気温と同じ値が入っているだけなので捨てる
+            val issued = root.getOrNull(0)?.get("reportDatetime")?.string
+                ?.let { runCatching { OffsetDateTime.parse(it).toLocalDate() }.getOrNull() }
             val a = pickArea(ts, area.station)
             times(ts).zip(a?.get("temps").list.map { it.string?.toIntOrNull() }).forEach { (t, v) ->
                 if (v == null) return@forEach
-                if (t.hour < 9) mins[t.toLocalDate()] = v else maxs[t.toLocalDate()] = v
+                if (t.hour >= 9) maxs[t.toLocalDate()] = v
+                else if (t.toLocalDate() != issued) mins[t.toLocalDate()] = v
             }
         }
 
