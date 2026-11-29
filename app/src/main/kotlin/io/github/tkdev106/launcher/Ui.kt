@@ -22,10 +22,13 @@ object Ui {
     private var serif: Typeface? = null
     private var sans: Typeface? = null
     private var mono: Typeface? = null
+    private var doto: Typeface? = null
 
     fun serif(c: Context): Typeface = serif ?: c.resources.getFont(R.font.instrument_serif).also { serif = it }
     fun sans(c: Context): Typeface = sans ?: c.resources.getFont(R.font.geist).also { sans = it }
     fun mono(c: Context): Typeface = mono ?: c.resources.getFont(R.font.geist_mono).also { mono = it }
+    /** 2ページ目の数字だけに使う。数字と記号だけに削った可変フォント（wght・ROND） */
+    fun doto(c: Context): Typeface = doto ?: c.resources.getFont(R.font.doto).also { doto = it }
 
     fun Context.dp(v: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
     fun Context.dp(v: Int): Int = dp(v.toFloat())

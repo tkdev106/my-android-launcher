@@ -68,6 +68,8 @@ data class LauncherConfig(
     val drawerFolders: List<Folder>,
     /** 壁紙を1時間ごとに替えるときの画像のフォルダ（編集モードで選んだフォルダの content URI）。null なら替えない */
     val wallpaperFolder: String? = null,
+    /** 2ページ目の歩数の目標（Health Connect には無いのでランチャー側で持つ） */
+    val stepGoal: Int = StepsProgress.DEFAULT_GOAL,
 ) {
     companion object {
         const val HOME_APPS = 4

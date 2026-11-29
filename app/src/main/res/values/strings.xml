@@ -6,4 +6,5 @@
     <string name="accessibility_description">ホームのジェスチャーで、最近使ったアプリを開くために使います。画面の内容は読みません。オンにすると一部の決済アプリが使えなくなります。</string>
     <string name="media_listener_label">ランチャーの再生中の曲</string>
     <string name="search_hint">Search apps</string>
+    <string name="health_rationale">ホームの2ページ目に、CMF Watch から Nothing X が Health Connect に書き出した睡眠・心拍・歩数・距離・消費カロリー・血中酸素を表示するために読み取ります。読むのはそのページが見えている間だけで、書き込み・外部への送信はしません。</string>
 </resources>

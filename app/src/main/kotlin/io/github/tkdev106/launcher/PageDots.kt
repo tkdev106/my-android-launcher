@@ -6,16 +6,18 @@ import android.graphics.Paint
 import android.view.View
 import io.github.tkdev106.launcher.Ui.dp
 
-class PageDots(context: Context) : View(context) {
+/** offAlpha は今でないページの点の濃さ。ドロワーは 30%、ホームは 40%（ホームは面の上に置くため濃くする） */
+class PageDots(context: Context, offAlpha: Int = 77) : View(context) {
     private val on = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.TEXT }
-    private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.TEXT; alpha = 77 }
+    private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.TEXT; alpha = offAlpha }
     var count = 1
         set(v) { field = v; invalidate() }
     var current = 0
         set(v) { field = v; invalidate() }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(6))
+        val h = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(heightMeasureSpec) else dp(6)
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), h)
     }
 
     override fun onDraw(canvas: Canvas) {

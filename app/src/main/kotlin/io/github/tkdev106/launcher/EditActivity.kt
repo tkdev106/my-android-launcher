@@ -22,10 +22,12 @@ import io.github.tkdev106.launcher.Ui.dp
 import io.github.tkdev106.launcher.core.AppKey
 import io.github.tkdev106.launcher.core.Drawer
 import io.github.tkdev106.launcher.core.Editing
+import io.github.tkdev106.launcher.core.HealthText
 import io.github.tkdev106.launcher.core.IconRef
 import io.github.tkdev106.launcher.core.IconSlot
 import io.github.tkdev106.launcher.core.InstalledApp
 import io.github.tkdev106.launcher.core.LauncherConfig
+import io.github.tkdev106.launcher.core.StepsProgress
 
 /**
  * 編集モード（docs/spec.md「編集モード」）。2本指で上へのジェスチャーで開く最小限の設定画面。
@@ -80,6 +82,9 @@ class EditActivity : Activity() {
         row("カレンダーと位置情報（予定・天気）", "許可する") {
             requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
         }
+        row("Health Connect の読み取り（2ページ目）", "許可する", "設定を開く") { which ->
+            if (which == 0) requestPermissions(HealthSource.PERMISSIONS, 2) else runCatching { startActivity(HealthSource.manageIntent(this)) }
+        }
 
         header("ホームのアプリ")
         c.homeApps.forEachIndexed { i, s ->
@@ -127,6 +132,11 @@ class EditActivity : Activity() {
             }
         }
         row("", "フォルダを足す") { askText("新しいフォルダの名前", "") { save(Editing.addFolder(config, it)) } }
+
+        header("ヘルス（2ページ目）")
+        row("歩数の目標: ${HealthText.goal(c.stepGoal)}", "変える") {
+            askText("歩数の目標", c.stepGoal.toString()) { text -> StepsProgress.parseGoal(text)?.let { save(config.copy(stepGoal = it)) } }
+        }
 
         header("壁紙（1時間ごとに無作為に替える）")
         val folder = c.wallpaperFolder

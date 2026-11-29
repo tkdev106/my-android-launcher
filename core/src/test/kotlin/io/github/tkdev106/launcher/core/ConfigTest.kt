@@ -18,6 +18,20 @@ class ConfigTest {
     }
 
     @Test
+    fun `歩数の目標は初期値 8000 で、保存した値を読み戻せる`() {
+        val config = DefaultConfig.create(emptyList())
+        assertEquals(8000, config.stepGoal)
+        assertEquals(10000, ConfigCodec.decode(ConfigCodec.encode(config.copy(stepGoal = 10000))).stepGoal)
+    }
+
+    @Test
+    fun `歩数の目標が無い前の設定は初期値で読む`() {
+        val old = ConfigCodec.encode(DefaultConfig.create(emptyList())).replace(Regex(",\\s*\"stepGoal\": 8000"), "")
+        assertEquals(false, old.contains("stepGoal"))
+        assertEquals(8000, ConfigCodec.decode(old).stepGoal)
+    }
+
+    @Test
     fun `初期値のホームは LINE・X・Chrome・YouTube`() {
         val config = DefaultConfig.create(emptyList())
         assertEquals(

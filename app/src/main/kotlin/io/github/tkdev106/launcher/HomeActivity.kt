@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -25,13 +26,16 @@ import io.github.tkdev106.launcher.Ui.dp
 import io.github.tkdev106.launcher.core.Folder
 import io.github.tkdev106.launcher.core.Gesture
 import io.github.tkdev106.launcher.core.GestureClassifier
+import io.github.tkdev106.launcher.core.HealthSnapshot
 import io.github.tkdev106.launcher.core.HomeAction
 import io.github.tkdev106.launcher.core.LauncherConfig
+import io.github.tkdev106.launcher.core.StepsProgress
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * ホーム画面（docs/spec.md「ホーム画面」）。配置は固定で、上から 時計・天気・予定・余白・再生中の曲・アプリ4つ・ドック。
+ * ホーム画面（docs/spec.md「ホーム画面」「2ページ目（ヘルス）」）。1ページ目は上から 時計・天気・予定・余白・再生中の曲・アプリ4つ、
+ * 2ページ目はヘルス。ページ点とドックは両ページで共通にして下に固定する。
  * アプリ一覧とフォルダの窓は、別の画面にせずこの上に重ねて開く（開く速さのため）。
  */
 class HomeActivity : Activity() {
@@ -40,6 +44,10 @@ class HomeActivity : Activity() {
     private val icons by lazy { Launcher.icons(this) }
     private val weatherSource by lazy { WeatherSource(this) }
     private val calendar by lazy { CalendarSource(this) }
+    private val healthSource by lazy { HealthSource(this) }
+    private var healthData = HealthSnapshot()
+    private var healthReadAt = 0L
+    private var healthAsked = false
 
     private lateinit var root: GestureLayer
     private lateinit var clock: ClockPanel
@@ -49,7 +57,10 @@ class HomeActivity : Activity() {
     private lateinit var nowPlayingSource: NowPlayingSource
     private lateinit var appsRow: LinearLayout
     private lateinit var dock: LinearLayout
-    private lateinit var home: LinearLayout
+    private lateinit var home: FrameLayout
+    private lateinit var pager: HomePager
+    private lateinit var dots: PageDots
+    private lateinit var health: HealthPage
     private lateinit var drawer: DrawerView
     private lateinit var folder: FolderWindow
 
@@ -63,6 +74,7 @@ class HomeActivity : Activity() {
     private val tick = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             updateClockAndAgenda(force = false)
+            if (pager.page == HEALTH_PAGE) updateHealth(read = System.currentTimeMillis() - healthReadAt >= 5 * 60 * 1000L)
             // ホームを開いたまま1時間たったときも替える
             rotateWallpaper()
         }
@@ -81,16 +93,37 @@ class HomeActivity : Activity() {
         appsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
 
-        home = LinearLayout(this).apply {
+        val first = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(32), dp(20), dp(16))
+            setPadding(dp(20), dp(32), dp(20), dp(HomeLayout.BOTTOM_BAR))
             addView(clock)
             addView(weather, lp(top = 24))
             addView(agenda, lp(top = 20))
             addView(Space(context), LinearLayout.LayoutParams(0, 0, 1f))
             addView(nowPlaying, lp())
             addView(appsRow, lp(top = 22))
-            addView(dock, lp(top = 12))
+        }
+        health = HealthPage(this, onOpen = { HealthSource.openNothingX(this) }, onAllow = ::askHealth)
+        pager = HomePager(this) { p ->
+            dots.current = p
+            if (p == HEALTH_PAGE) updateHealth(read = true)
+        }
+        pager.addView(first)
+        pager.addView(health)
+        // ページ点とドックはどちらのページでも同じ位置に置き、めくっても動かさない
+        dots = PageDots(this, offAlpha = 102).apply {
+            count = 2
+            background = Ui.pill(context, Color.parseColor("#800B0B0A"), 8f)
+        }
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), 0, dp(20), dp(16))
+            addView(dots, LinearLayout.LayoutParams(dp(36), dp(16)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(dock, lp(top = 8))
+        }
+        home = FrameLayout(this).apply {
+            addView(pager, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(bottomBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         }
         drawer = DrawerView(this, onLaunch = { app, v -> catalog.launch(app.key, v) }, onOpenFolder = { f, v -> openFolder(f.apps.map { it.key }, v, own = false) }, onClose = ::closeDrawer)
         drawer.visibility = View.GONE
@@ -137,6 +170,30 @@ class HomeActivity : Activity() {
         nowPlayingSource.start()
         window.decorView.post { pinWallpaper() }
         rotateWallpaper()
+        if (pager.page == HEALTH_PAGE) updateHealth(read = true)
+    }
+
+    /** 2ページ目は見えている間だけ読む。read が false なら読んだ値のまま時刻の分だけ描き直す */
+    private fun updateHealth(read: Boolean) {
+        val goal = config?.stepGoal ?: StepsProgress.DEFAULT_GOAL
+        val permitted = healthSource.permitted
+        health.update(HealthView(healthData, permitted, LocalDateTime.now(), goal))
+        if (!read || !permitted) return
+        healthReadAt = System.currentTimeMillis()
+        healthSource.read { data ->
+            healthData = data
+            health.update(HealthView(data, healthSource.permitted, LocalDateTime.now(), config?.stepGoal ?: StepsProgress.DEFAULT_GOAL))
+        }
+    }
+
+    /** 1度断られたあとは、Android がダイアログを出さないことがあるので Health Connect の権限の画面を開く */
+    private fun askHealth() {
+        if (healthAsked) {
+            runCatching { startActivity(HealthSource.manageIntent(this)) }
+            return
+        }
+        healthAsked = true
+        requestPermissions(HealthSource.PERMISSIONS, HEALTH_REQUEST)
     }
 
     private fun rotateWallpaper() {
@@ -168,6 +225,8 @@ class HomeActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // ホームボタンでは、何も開いていなければ1ページ目に戻す（開いていればまずそれを閉じる）
+        if (!folder.isOpen && drawer.visibility != View.VISIBLE) pager.show(0, animate = true)
         folder.close()
         closeDrawer()
     }
@@ -311,6 +370,10 @@ class HomeActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == HEALTH_REQUEST) {
+            updateHealth(read = true)
+            return
+        }
         // 2回断ると Android はもう聞いてくれないので、アプリの設定画面から許可してもらう
         if (requestCode == CALENDAR_REQUEST && !calendar.permitted && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
@@ -320,5 +383,7 @@ class HomeActivity : Activity() {
 
     companion object {
         private const val CALENDAR_REQUEST = 2
+        private const val HEALTH_REQUEST = 3
+        private const val HEALTH_PAGE = 1
     }
 }

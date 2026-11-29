@@ -13,6 +13,7 @@ object ConfigCodec {
         "drawerButtonIcon" to Json.str(config.drawerButtonIcon),
         "drawerFolders" to Json.arr(config.drawerFolders.map(::encodeFolder)),
         "wallpaperFolder" to Json.str(config.wallpaperFolder),
+        "stepGoal" to Json.num(config.stepGoal),
     ).stringify()
 
     /** 壊れていたら JsonException を投げる。呼び出し側は初期値に戻す */
@@ -29,6 +30,7 @@ object ConfigCodec {
             drawerFolders = root["drawerFolders"].list.map(::decodeFolder),
             // 後から足した項目なので、無い設定もそのまま読む（版を上げてほかの設定を作り直させない）
             wallpaperFolder = root["wallpaperFolder"].string,
+            stepGoal = root["stepGoal"].int?.takeIf { it > 0 } ?: StepsProgress.DEFAULT_GOAL,
         )
     }
 

@@ -9,6 +9,14 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- ダブルタップで画面を消すとき、画面のタイムアウトを一時的に縮めるため（ScreenOff.kt） -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- 2ページ目（ヘルス）。Nothing X が Health Connect に書いたものを読むだけ（HealthSource.kt） -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
 
     <!-- Android 11 以降の見える範囲の制限で、ドロワーに並べるアプリが欠けないようにする -->
     <queries>
@@ -16,6 +24,8 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- 2ページ目のタップで Nothing X を開くため -->
+        <package android:name="com.nothing.smartcenter" />
     </queries>
 
     <application
@@ -71,6 +81,26 @@
             android:screenOrientation="portrait"
             android:taskAffinity=""
             android:theme="@style/Theme.Launcher.Black" />
+
+        <!-- Health Connect は、権限の使い道を説明する画面を宣言したアプリにしか権限のダイアログを出さない -->
+        <activity
+            android:name=".HealthSource$RationaleActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Launcher.Edit" />
+
+        <activity-alias
+            android:name=".ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".HealthSource$RationaleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".MediaListenerService"
