@@ -34,7 +34,8 @@ object DotGlyphs {
             listOf(1f to 3f, 0f to 2f, 0f to 1f, 1f to 0f, 3f to 0f, 4f to 1f, 4f to 2f, 3f to 3f, 1f to 3f),
             listOf(1f to 3f, 0f to 4f, 0f to 6f, 1f to 7f, 3f to 7f, 4f to 6f, 4f to 4f, 3f to 3f),
         ),
-        '9' to listOf(listOf(4f to 3f, 1f to 3f, 0f to 2f, 0f to 1f, 1f to 0f, 3f to 0f, 4f to 1f, 4f to 5f, 2f to 7f, 0.5f to 7f)),
+        // 9 は 6 を180度回した形（同じ曲がり方にそろえる）
+        '9' to listOf(listOf(0.5f to 7f, 3f to 7f, 4f to 6f, 4f to 1f, 3f to 0f, 1f to 0f, 0f to 1f, 0f to 3f, 1f to 4f, 4f to 4f)),
         // 「--」が1本の長い線に見えないよう、横棒は字の幅より短くして両側をあける
         '-' to listOf(listOf(0.5f to 3.5f, 3.5f to 3.5f)),
         ',' to listOf(listOf(1f to 6.2f, 1f to 7f, 0.4f to 8f)),

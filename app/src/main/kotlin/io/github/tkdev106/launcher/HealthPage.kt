@@ -116,7 +116,8 @@ private class DotPaint(private val size: Float) : Paint(Paint.ANTI_ALIAS_FLAG) {
     private val cap get() = size * 0.7f
     private val unit get() = cap / (DotGlyphs.HEIGHT + DotGlyphs.DIAMETER)
 
-    override fun measureText(text: String): Float = DotGlyphs.width(text) * unit
+    /** 字形の幅はドットの中心で測っているので、両端のドットの半径ぶん（合わせて直径1つ）を足す。足さないと単位が数字に食い込む */
+    override fun measureText(text: String): Float = if (text.isEmpty()) 0f else (DotGlyphs.width(text) + DotGlyphs.DIAMETER) * unit
 
     fun draw(canvas: Canvas, text: String, x: Float, baseline: Float) {
         val u = unit
