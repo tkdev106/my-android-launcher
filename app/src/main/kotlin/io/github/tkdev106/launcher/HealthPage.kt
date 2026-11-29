@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.LinearLayout
 import io.github.tkdev106.launcher.Ui.dp
 import io.github.tkdev106.launcher.core.Dot
+import io.github.tkdev106.launcher.core.DotGlyphs
 import io.github.tkdev106.launcher.core.HealthSnapshot
 import io.github.tkdev106.launcher.core.HealthSync
 import io.github.tkdev106.launcher.core.HealthText
@@ -107,6 +108,24 @@ class HealthPage(context: Context, private val onOpen: () -> Unit, private val o
     }
 }
 
+/**
+ * ドットの数字を描く Paint。measureText を字形の幅に差し替え、文字の部品（chain など）と同じように並べられるようにする。
+ * 字の箱の高さ 0.7 × size にドットの縁まで収め、ベースライン＝箱の下端に置く。
+ */
+private class DotPaint(private val size: Float) : Paint(Paint.ANTI_ALIAS_FLAG) {
+    private val cap get() = size * 0.7f
+    private val unit get() = cap / (DotGlyphs.HEIGHT + DotGlyphs.DIAMETER)
+
+    override fun measureText(text: String): Float = DotGlyphs.width(text) * unit
+
+    fun draw(canvas: Canvas, text: String, x: Float, baseline: Float) {
+        val u = unit
+        val r = DotGlyphs.DIAMETER * u / 2f
+        val top = baseline - cap
+        DotGlyphs.layout(text).forEach { canvas.drawCircle(x + r + it.x * u, top + r + it.y * u, r, this) }
+    }
+}
+
 /** 壁紙の上に直に描くブロックの土台。寸法は dp で書き、ここで px に直す */
 private abstract class Block(context: Context) : View(context) {
     protected val d = resources.displayMetrics.density
@@ -134,9 +153,10 @@ private abstract class Block(context: Context) : View(context) {
         if (shadow) setShadowLayer(px(8f), 0f, px(1f), HC.SHADOW)
     }
 
-    protected fun digits(size: Float, color: Int = HC.INK) = text(Ui.doto(context), size, 0f, color).apply {
-        // ROND 100 で丸いドットにする（既定の 0 は四角）
-        setFontVariationSettings("'wght' 600, 'ROND' 100")
+    /** 数字はドットの字形（core の DotGlyphs）で描く。字の高さ（ベースラインから上）は 0.7 × size */
+    protected fun digits(size: Float, color: Int = HC.INK) = DotPaint(px(size)).apply {
+        this.color = color
+        setShadowLayer(px(8f), 0f, px(1f), HC.SHADOW)
     }
 
     /** 高さ h の行の真ん中に文字の行を置いたときのベースライン */
@@ -149,7 +169,7 @@ private abstract class Block(context: Context) : View(context) {
     protected fun Canvas.chain(x: Float, baseline: Float, vararg parts: Pair<String, Paint>): Float {
         var at = x
         parts.forEach { (s, p) ->
-            drawText(s, at, baseline, p)
+            if (p is DotPaint) p.draw(this, s, at, baseline) else drawText(s, at, baseline, p)
             at += p.measureText(s)
         }
         return at
