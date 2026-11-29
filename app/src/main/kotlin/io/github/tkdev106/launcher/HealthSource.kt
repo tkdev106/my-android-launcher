@@ -106,7 +106,8 @@ class HealthSource(private val context: Context) {
                         override fun onResult(response: ReadRecordsResponse<T>) {
                             val list = response.records
                             list.filter { it.metadata.dataOrigin.packageName == NOTHING_X }.maxOfOrNull { it.metadata.lastModifiedTime }?.let { t ->
-                                if (lastSync == null || t.isAfter(lastSync)) lastSync = t
+                                val seen = lastSync
+                                if (seen == null || t.isAfter(seen)) lastSync = t
                             }
                             use(list)
                             done()
