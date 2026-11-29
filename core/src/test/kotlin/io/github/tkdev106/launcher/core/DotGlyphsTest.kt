@@ -53,6 +53,15 @@ class DotGlyphsTest {
     }
 
     @Test
+    fun `カンマは前の数字に寄せ、後ろの数字とのあいだのほうを広くする`() {
+        val dots = DotGlyphs.layout("1,2")
+        val comma = DotGlyphs.layout("1,").drop(DotGlyphs.dots('1').size)
+        val before = comma.minOf { it.x } - DotGlyphs.dots('1').maxOf { it.x }
+        val after = dots.drop(DotGlyphs.layout("1,").size).minOf { it.x } - comma.maxOf { it.x }
+        assertTrue(before < after)
+    }
+
+    @Test
     fun `2字目は1字目の幅と字の間だけ右に置く`() {
         val one = DotGlyphs.dots('1')
         val laid = DotGlyphs.layout("11")

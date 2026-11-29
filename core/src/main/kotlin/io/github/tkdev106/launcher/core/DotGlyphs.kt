@@ -53,9 +53,12 @@ object DotGlyphs {
     /** 1字の幅（字の間を含まない） */
     fun width(c: Char): Float = narrow[c] ?: WIDTH
 
-    /** 文字列の幅。字と字の間に GAP をはさむ。描けない字は数字1字分あける */
+    /** 字の前の間。カンマと小数点は前の数字に寄せる（同じだけあけると後ろの数字にくっついて見える） */
+    private fun gapBefore(c: Char): Float = if (c in narrow) GAP * 0.4f else GAP
+
+    /** 文字列の幅。字と字の間をはさむ。描けない字は数字1字分あける */
     fun width(text: String): Float =
-        if (text.isEmpty()) 0f else text.sumOf { width(it).toDouble() }.toFloat() + GAP * (text.length - 1)
+        if (text.isEmpty()) 0f else text.sumOf { width(it).toDouble() }.toFloat() + text.drop(1).sumOf { gapBefore(it).toDouble() }.toFloat()
 
     /** 1字のドット。描けない字は空 */
     fun dots(c: Char): List<GlyphDot> {
@@ -78,9 +81,10 @@ object DotGlyphs {
     fun layout(text: String): List<GlyphDot> {
         val out = ArrayList<GlyphDot>()
         var x = 0f
-        text.forEach { c ->
+        text.forEachIndexed { i, c ->
+            if (i > 0) x += gapBefore(c)
             dots(c).forEach { out += GlyphDot(it.x + x, it.y) }
-            x += width(c) + GAP
+            x += width(c)
         }
         return out
     }
