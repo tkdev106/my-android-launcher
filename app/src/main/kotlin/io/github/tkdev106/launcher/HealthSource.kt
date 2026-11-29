@@ -13,6 +13,7 @@ import android.health.connect.ReadRecordsResponse
 import android.health.connect.TimeInstantRangeFilter
 import android.health.connect.datatypes.ActiveCaloriesBurnedRecord
 import android.health.connect.datatypes.AggregationType
+import android.health.connect.datatypes.DataOrigin
 import android.health.connect.datatypes.DistanceRecord
 import android.health.connect.datatypes.HeartRateRecord
 import android.health.connect.datatypes.OxygenSaturationRecord
@@ -99,13 +100,14 @@ class HealthSource(private val context: Context) {
             calls += {
                 val request = ReadRecordsRequestUsingFilters.Builder(type)
                     .setTimeRangeFilter(TimeInstantRangeFilter.Builder().setStartTime(from).setEndTime(to).build())
+                    .addDataOrigins(ORIGIN)
                     .setPageSize(5000)
                     .build()
                 runCatching {
                     hc.readRecords(request, executor, object : OutcomeReceiver<ReadRecordsResponse<T>, HealthConnectException> {
                         override fun onResult(response: ReadRecordsResponse<T>) {
                             val list = response.records
-                            list.filter { it.metadata.dataOrigin.packageName == NOTHING_X }.maxOfOrNull { it.metadata.lastModifiedTime }?.let { t ->
+                            list.maxOfOrNull { it.metadata.lastModifiedTime }?.let { t ->
                                 val seen = lastSync
                                 if (seen == null || t.isAfter(seen)) lastSync = t
                             }
@@ -123,6 +125,7 @@ class HealthSource(private val context: Context) {
             calls += {
                 val request = AggregateRecordsRequest.Builder<T>(TimeInstantRangeFilter.Builder().setStartTime(from).setEndTime(to).build())
                     .addAggregationType(type)
+                    .addDataOriginsFilter(ORIGIN)
                     .build()
                 runCatching {
                     hc.aggregate(request, executor, object : OutcomeReceiver<AggregateRecordsResponse<T>, HealthConnectException> {
@@ -150,6 +153,12 @@ class HealthSource(private val context: Context) {
 
     companion object {
         const val NOTHING_X = "com.nothing.smartcenter"
+
+        /**
+         * 読むのは Nothing X（＝時計）が書いたものだけ。Pixel 本体の歩数など、ほかのアプリが書いた分まで足すと
+         * Nothing X の表示より多くなるため（aggregate の重複除きは同じ時間帯の重なりしか見ない）
+         */
+        private val ORIGIN = DataOrigin.Builder().setPackageName(NOTHING_X).build()
 
         val PERMISSIONS = arrayOf(
             "android.permission.health.READ_SLEEP",
